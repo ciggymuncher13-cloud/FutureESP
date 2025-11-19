@@ -1,0 +1,348 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
+
+----------------------------------------------------------
+-- GUI CREATION
+----------------------------------------------------------
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "FuturisticESPGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = playerGui
+
+-- OPEN BUTTON
+local openButton = Instance.new("TextButton")
+openButton.Size = UDim2.new(0, 120, 0, 45)
+openButton.Position = UDim2.new(0, 20, 0, 150)
+openButton.BackgroundColor3 = Color3.fromRGB(40, 160, 40)
+openButton.Text = "Open ESP"
+openButton.Font = Enum.Font.GothamBold
+openButton.TextSize = 20
+openButton.TextColor3 = Color3.new(1,1,1)
+openButton.Parent = gui
+
+local openUICorner = Instance.new("UICorner")
+openUICorner.CornerRadius = UDim.new(0, 8)
+openUICorner.Parent = openButton
+
+-- MAIN FRAME
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 450, 0, 500)
+frame.Position = UDim2.new(0.5, -225, 0.5, -250)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+frame.BorderSizePixel = 0
+frame.Visible = false
+frame.Parent = gui
+
+local frameUICorner = Instance.new("UICorner")
+frameUICorner.CornerRadius = UDim.new(0, 15)
+frameUICorner.Parent = frame
+
+-- TITLE
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 50)
+title.BackgroundTransparency = 1
+title.Text = "FUTURE ESP"
+title.Font = Enum.Font.GothamBlack
+title.TextColor3 = Color3.fromRGB(0, 255, 128)
+title.TextSize = 28
+title.Parent = frame
+
+-- CLOSE BUTTON
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 120, 0, 40)
+closeButton.Position = UDim2.new(1, -130, 0, 450)
+closeButton.BackgroundColor3 = Color3.fromRGB(200, 40, 60)
+closeButton.Text = "Close"
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextColor3 = Color3.new(1,1,1)
+closeButton.TextSize = 20
+closeButton.Parent = frame
+
+local closeUICorner = Instance.new("UICorner")
+closeUICorner.CornerRadius = UDim.new(0, 8)
+closeUICorner.Parent = closeButton
+
+-- SCROLLABLE FRAME
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, -20, 1, -70)
+scrollFrame.Position = UDim2.new(0, 10, 0, 60)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.CanvasSize = UDim2.new(0, 0, 1, 0)
+scrollFrame.ScrollBarThickness = 10
+scrollFrame.Parent = frame
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0,12)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = scrollFrame
+
+----------------------------------------------------------
+-- OPEN/CLOSE GUI (RightShift)
+----------------------------------------------------------
+
+local toggleKey = Enum.KeyCode.RightShift
+
+openButton.MouseButton1Click:Connect(function()
+	frame.Visible = true
+	openButton.Visible = false
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+	frame.Visible = false
+	openButton.Visible = true
+end)
+
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == toggleKey then
+		frame.Visible = not frame.Visible
+		openButton.Visible = not frame.Visible
+	end
+end)
+
+----------------------------------------------------------
+-- DRAGGABLE GUI
+----------------------------------------------------------
+
+local dragging = false
+local dragInput, mousePos, framePos
+
+local function update(input)
+	local delta = input.Position - mousePos
+	frame.Position = UDim2.new(framePos.X.Scale, framePos.X.Offset + delta.X,
+							   framePos.Y.Scale, framePos.Y.Offset + delta.Y)
+end
+
+title.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		mousePos = input.Position
+		framePos = frame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+title.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)
+
+----------------------------------------------------------
+-- FUNCTION TO CREATE MODERN BUTTONS
+----------------------------------------------------------
+
+local function createButton(name, color)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 370, 0, 50)
+	btn.BackgroundColor3 = color
+	btn.Font = Enum.Font.GothamBold
+	btn.TextColor3 = Color3.new(1,1,1)
+	btn.TextSize = 20
+	btn.Text = name
+	btn.Parent = scrollFrame
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = btn
+
+	-- Hover animation
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundTransparency = 0.6}):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundTransparency = 0}):Play()
+	end)
+
+	return btn
+end
+
+----------------------------------------------------------
+-- TEAM HIGHLIGHT ESP
+----------------------------------------------------------
+
+local highlightsEnabled = false
+local toggleESP = createButton("Enable Highlight", Color3.fromRGB(60, 120, 255))
+
+local function applyHighlight(character)
+	if not character:FindFirstChild("HighlightESP") then
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "HighlightESP"
+		highlight.OutlineTransparency = 0
+		highlight.FillTransparency = 0.5
+
+		local plr = Players:GetPlayerFromCharacter(character)
+		if plr and plr.Team then
+			if plr.Team.Name == "Terrorist" then
+				highlight.FillColor = Color3.fromRGB(255, 165, 0)
+			elseif plr.Team.Name == "Counter-Terrorist" then
+				highlight.FillColor = Color3.fromRGB(0, 0, 255)
+			else
+				highlight.FillColor = Color3.fromRGB(255, 255, 255)
+			end
+		else
+			highlight.FillColor = Color3.fromRGB(255, 255, 255)
+		end
+
+		highlight.OutlineColor = Color3.fromRGB(0,255,0)
+		highlight.Parent = character
+	end
+end
+
+local function removeHighlight(character)
+	local h = character:FindFirstChild("HighlightESP")
+	if h then h:Destroy() end
+end
+
+local function updateAllHighlights()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local char = plr.Character
+		if char then
+			if highlightsEnabled then
+				applyHighlight(char)
+			else
+				removeHighlight(char)
+			end
+		end
+	end
+end
+
+toggleESP.MouseButton1Click:Connect(function()
+	highlightsEnabled = not highlightsEnabled
+	toggleESP.Text = highlightsEnabled and "Disable Highlight" or "Enable Highlight"
+	toggleESP.BackgroundColor3 = highlightsEnabled and Color3.fromRGB(255, 80, 80) or Color3.fromRGB(60, 120, 255)
+end)
+
+RunService.Heartbeat:Connect(function()
+	if highlightsEnabled then
+		updateAllHighlights()
+	end
+end)
+
+----------------------------------------------------------
+-- LOCK-ON SYSTEM WITH FOV CIRCLE
+----------------------------------------------------------
+
+local lockOnEnabled = false
+local lockOnKey = Enum.KeyCode.E
+local fovCircle = Instance.new("Frame")
+fovCircle.Size = UDim2.new(0, 180, 0, 180)
+fovCircle.Position = UDim2.new(0.5, -90, 0.5, -90)
+fovCircle.BackgroundTransparency = 1
+fovCircle.BorderSizePixel = 2
+fovCircle.BorderColor3 = Color3.fromRGB(0,255,0)
+fovCircle.Visible = false
+fovCircle.AnchorPoint = Vector2.new(0.5,0.5)
+fovCircle.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1,0)
+corner.Parent = fovCircle
+
+local toggleLock = createButton("Enable Lock-On (E)", Color3.fromRGB(60, 200, 60))
+local keybindButton = createButton("Change Lock-On Key", Color3.fromRGB(180, 180, 60))
+
+keybindButton.MouseButton1Click:Connect(function()
+	keybindButton.Text = "Press any key..."
+	local connection
+	connection = UserInputService.InputBegan:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			lockOnKey = input.KeyCode
+			keybindButton.Text = "Change Lock-On Key ("..lockOnKey.Name..")"
+			toggleLock.Text = lockOnEnabled and ("Disable Lock-On ("..lockOnKey.Name..")") or ("Enable Lock-On ("..lockOnKey.Name..")")
+			connection:Disconnect()
+		end
+	end)
+end)
+
+toggleLock.MouseButton1Click:Connect(function()
+	lockOnEnabled = not lockOnEnabled
+	toggleLock.Text = lockOnEnabled and ("Disable Lock-On ("..lockOnKey.Name..")") or ("Enable Lock-On ("..lockOnKey.Name..")")
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then return end
+	if input.KeyCode == lockOnKey then
+		lockOnEnabled = not lockOnEnabled
+		toggleLock.Text = lockOnEnabled and ("Disable Lock-On ("..lockOnKey.Name..")") or ("Enable Lock-On ("..lockOnKey.Name..")")
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if lockOnEnabled then
+		fovCircle.Visible = true
+		local closestEnemy
+		local shortestDistance = math.huge
+		local radius = fovCircle.AbsoluteSize.X / 2
+		local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= player and plr.Team ~= player.Team then
+				local char = plr.Character
+				if char and char:FindFirstChild("Head") then
+					local screenPos, onScreen = Camera:WorldToViewportPoint(char.Head.Position)
+					if onScreen then
+						local pos = Vector2.new(screenPos.X, screenPos.Y)
+						local dist = (pos - center).Magnitude
+						if dist < radius and dist < shortestDistance then
+							shortestDistance = dist
+							closestEnemy = char.Head
+						end
+					end
+				end
+			end
+		end
+
+		if closestEnemy then
+			Camera.CFrame = CFrame.new(Camera.CFrame.Position, closestEnemy.Position)
+		end
+	else
+		fovCircle.Visible = false
+	end
+end)
+
+----------------------------------------------------------
+-- BUNNY HOP
+----------------------------------------------------------
+
+local bhopEnabled = false
+local bhopSpeed = 30
+local toggleBhop = createButton("Enable Bunny Hop", Color3.fromRGB(120, 60, 200))
+
+toggleBhop.MouseButton1Click:Connect(function()
+	bhopEnabled = not bhopEnabled
+	toggleBhop.Text = bhopEnabled and "Disable Bunny Hop" or "Enable Bunny Hop"
+	toggleBhop.BackgroundColor3 = bhopEnabled and Color3.fromRGB(200, 60, 200) or Color3.fromRGB(120, 60, 200)
+end)
+
+RunService.RenderStepped:Connect(function()
+	if bhopEnabled and player.Character and player.Character:FindFirstChild("Humanoid") then
+		local humanoid = player.Character:FindFirstChild("Humanoid")
+		local root = player.Character:FindFirstChild("HumanoidRootPart")
+
+		if humanoid and root then
+			if UserInputService:IsKeyDown(Enum.KeyCode.Space) and humanoid.FloorMaterial ~= Enum.Material.Air then
+				humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+				local forward = Camera.CFrame.LookVector * bhopSpeed
+				root.Velocity = Vector3.new(forward.X, root.Velocity.Y, forward.Z)
+			end
+		end
+	end
+end)
